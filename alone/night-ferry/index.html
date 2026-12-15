@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Alone in a Forest</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;color:#e8e9e3;background:radial-gradient(ellipse at 48% 10%,#193345,transparent 74%),#070f16;font:16px system-ui,sans-serif}
+main{width:min(320px,86vw);padding:28px 0}
+h1{font:normal clamp(42px,12vw,56px) Georgia,serif;letter-spacing:.23em;margin:0 0 38px;text-align:center;text-indent:.23em}
+label{display:block;letter-spacing:.05em;color:#c3cdd2;font-size:14px}
+input,button{width:100%;padding:13px 15px;font:inherit;border:1px solid #81919b;border-radius:4px}
+input{margin:9px 0 15px;background:#07111b80;color:inherit}
+button{cursor:pointer;color:#131d24;background:#e2cdab;border-color:#e2cdab;font-weight:500}
+button:disabled{opacity:.65}
+:focus-visible{outline:2px solid #f7ddae;outline-offset:3px}
+p{font-size:14px;text-align:center;color:#efdebd;min-height:2.6em;margin:16px 0 0}
+@media(max-height:430px){h1{font-size:32px;margin-bottom:18px}main{padding:12px 0}}
+</style></head><body>
+<main><h1>ALONE</h1>
+<form onsubmit="return false">
+<label for="key">Password</label>
+<input type="password" id="key" autocapitalize="none" autocomplete="off" required>
+<button type="submit">Open game</button>
+<p role="status"></p></form></main>
+<script>
+(()=>{
+ const form=document.querySelector('form'),input=form.querySelector('input'),button=form.querySelector('button'),status=form.querySelector('p')
+ let data
+ form.onsubmit=async e=>{
+   e.preventDefault()
+   if(button.disabled)return
+   button.disabled=true
+   const bytes=new TextEncoder().encode(input.value)
+   input.value=''
+   let problem='This browser needs Web Crypto and gzip support.'
+   try{
+     if(!window.crypto?.subtle||!window.DecompressionStream)throw Error()
+     status.textContent='Opening the forest…'
+     problem='The download failed. Please try again.'
+     if(!data){
+       const r=await fetch('night.bin')
+       if(!r.ok)throw Error()
+       data=new Uint8Array(await r.arrayBuffer())
+     }
+     const subtle=crypto.subtle
+     const secret=await subtle.importKey('raw',bytes,'PBKDF2',false,['deriveKey'])
+     bytes.fill(0)
+     const key=await subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:data.subarray(0,16),iterations:1200000},secret,{name:'AES-GCM',length:256},false,['decrypt'])
+     problem='Couldn’t unlock. Check the password and try again.'
+     const compressed=await subtle.decrypt({name:'AES-GCM',iv:data.subarray(16,28)},key,data.subarray(28))
+     data=null
+     problem='The game failed to load. Please try again.'
+     const html=await new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+     document.open();document.write(html);document.close()
+   }catch{button.disabled=false;status.textContent=problem;input.focus()}
+ }
+})()
+</script></body></html>
